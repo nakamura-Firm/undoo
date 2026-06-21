@@ -1,0 +1,1154 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>中村式・運動習慣化アプリ</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  html, body { font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", sans-serif; background:#f7f5f0; }
+  .tab-btn.active { background:#1f2937; color:#fff; }
+  .cal-day { aspect-ratio: 1/1; }
+  .cal-done { background: linear-gradient(135deg,#10b981,#34d399); color:#fff; }
+  .cal-miss { background:#fee2e2; color:#991b1b; }
+  .cal-rest { background:#e0f2fe; color:#075985; }
+  .cal-boss { box-shadow: inset 0 0 0 3px #8b5cf6; font-weight:700; }
+  .cal-future { background:#f3f4f6; color:#9ca3af; }
+  .cal-today { box-shadow:0 0 0 3px #f59e0b; }
+  .pill { transition:all 0.15s; }
+  .pill.selected { background:#1f2937; color:#fff; }
+  .score-btn { transition:all 0.15s; }
+  .score-btn.selected { background:#1f2937; color:#fff; transform:scale(1.05); }
+  details > summary { list-style:none; cursor:pointer; }
+  details > summary::-webkit-details-marker { display:none; }
+  .checkbox-row { transition:all 0.15s; }
+  .checkbox-row:hover { background:#fafafa; }
+  .progress-bar { height:10px; background:#e5e7eb; border-radius:9999px; overflow:hidden; }
+  .progress-fill { height:100%; background: linear-gradient(90deg,#10b981,#34d399); transition: width 0.6s ease; }
+  .progress-fill.warn { background: linear-gradient(90deg,#f59e0b,#fbbf24); }
+  .progress-fill.danger { background: linear-gradient(90deg,#ef4444,#f87171); }
+  .goal-card { background: linear-gradient(135deg,#fff,#fafafa); }
+  .achievement-done { border-left: 4px solid #10b981; background: #ecfdf5; }
+  .achievement-pending { border-left: 4px solid #f59e0b; background: #fffbeb; }
+  .achievement-locked { border-left: 4px solid #d1d5db; background: #f9fafb; opacity:0.85; }
+  @media print { .no-print { display:none; } }
+</style>
+</head>
+<body class="text-gray-900">
+
+<!-- ヘッダー -->
+<header class="bg-gradient-to-r from-gray-900 to-gray-700 text-white p-4 shadow-lg">
+  <div class="max-w-5xl mx-auto flex items-center justify-between flex-wrap gap-2">
+    <div>
+      <h1 class="text-xl font-bold">中村式・運動習慣化アプリ</h1>
+      <p class="text-xs text-gray-300">GOAL：12ヶ月で体重58〜60kgと「続けられる自信」を作る</p>
+    </div>
+    <div class="text-right">
+      <div id="countdownBadge" class="text-2xl font-bold text-amber-300">残り--日</div>
+      <div class="flex gap-3 justify-end text-xs text-gray-300">
+        <span id="streakBadge">今週 0/4勝ち</span>
+        <span id="achievementBadge">週勝率 0%</span>
+      </div>
+    </div>
+    <div id="weeklyWinMeter" class="w-full bg-white/10 rounded-xl p-3 text-sm">
+      <div class="flex items-center justify-between gap-3 flex-wrap">
+        <div>
+          <div id="weeklyWinText" class="font-bold text-amber-300">今週 0 / 4勝ち</div>
+          <div id="weeklyWinSub" class="text-xs text-gray-300">あと4回で今週クリア</div>
+        </div>
+        <div id="titleBadge" class="bg-amber-300 text-gray-900 px-3 py-1 rounded-full text-xs font-bold">これから始める人</div>
+      </div>
+      <div class="progress-bar mt-2 bg-white/20">
+        <div id="weeklyWinFill" class="progress-fill" style="width:0%"></div>
+      </div>
+      <div id="lossRuleText" class="text-xs text-gray-300 mt-2">負けた週があっても、2連敗しなければ勝ち癖は継続。</div>
+    </div>
+  </div>
+</header>
+
+<!-- タブ -->
+<nav class="bg-white border-b sticky top-0 z-10 shadow-sm no-print">
+  <div class="max-w-5xl mx-auto flex overflow-x-auto">
+    <button data-tab="goal" class="tab-btn active px-4 py-3 text-sm font-medium whitespace-nowrap">🎯 GOAL</button>
+    <button data-tab="home" class="tab-btn px-4 py-3 text-sm font-medium whitespace-nowrap">🏠 今日の記録</button>
+    <button data-tab="calendar" class="tab-btn px-4 py-3 text-sm font-medium whitespace-nowrap">📅 12ヶ月カレンダー</button>
+    <button data-tab="graph" class="tab-btn px-4 py-3 text-sm font-medium whitespace-nowrap">📈 グラフ</button>
+    <button data-tab="plan" class="tab-btn px-4 py-3 text-sm font-medium whitespace-nowrap">🗒️ プラン</button>
+    <button data-tab="settings" class="tab-btn px-4 py-3 text-sm font-medium whitespace-nowrap">⚙️ 設定</button>
+  </div>
+</nav>
+
+<main class="max-w-5xl mx-auto p-4 pb-32">
+
+<!-- =================== GOAL タブ =================== -->
+<section id="tab-goal" class="tab-panel">
+  <!-- 最終GOAL -->
+  <div class="goal-card rounded-2xl shadow-lg p-5 mb-4 border-2 border-amber-300">
+    <div class="flex items-center gap-2 text-xs text-amber-700 font-bold mb-2">
+      <span class="bg-amber-400 text-white px-2 py-0.5 rounded-full">最終GOAL</span>
+      <span>18:00〜18:30で完結</span>
+    </div>
+    <h2 class="text-xl font-bold leading-snug mb-2">
+      3ヶ月で自信と勝ち癖を作り、<br>12ヶ月で体重58〜60kgを目指す。
+    </h2>
+    <p class="text-sm text-gray-700">月・水・金はランニング30分、火・木は自重筋トレ30分。土日は完全休養です。</p>
+
+    <div class="grid grid-cols-3 gap-3 mt-4">
+      <div class="text-center p-3 bg-white rounded-xl shadow-sm">
+        <div class="text-2xl font-bold text-amber-600" id="goalDaysLeft">--</div>
+        <div class="text-xs text-gray-600">12ヶ月終了まで</div>
+      </div>
+      <div class="text-center p-3 bg-white rounded-xl shadow-sm">
+        <div class="text-2xl font-bold text-emerald-600" id="goalDaysElapsed">--</div>
+        <div class="text-xs text-gray-600">経過日数 / 12ヶ月</div>
+      </div>
+      <div class="text-center p-3 bg-white rounded-xl shadow-sm">
+        <div class="text-2xl font-bold text-blue-600" id="goalOverallRate">--%</div>
+        <div class="text-xs text-gray-600">総合達成度</div>
+      </div>
+    </div>
+
+    <div class="mt-3">
+      <div class="flex justify-between text-xs text-gray-600 mb-1">
+        <span>開始</span><span>12ヶ月後</span>
+      </div>
+      <div class="progress-bar">
+        <div id="goalTimeline" class="progress-fill" style="width:0%"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6つの達成基準 -->
+  <div class="bg-white rounded-2xl shadow p-5 mb-4">
+    <h2 class="text-lg font-bold mb-1">具体的な6つの達成基準</h2>
+    <p class="text-xs text-gray-600 mb-4">週4回の勝利条件、月1回のボス戦、週1回の体重記録から自動で更新されます。</p>
+    <div id="achievementList" class="space-y-3"></div>
+  </div>
+
+  <!-- 1ヶ月マイルストーン -->
+  <div class="bg-white rounded-2xl shadow p-5 mb-4">
+    <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
+      <h2 class="text-lg font-bold">フェーズ1：連勝記録を作る</h2>
+      <div class="text-xs text-gray-600">第1〜4週</div>
+    </div>
+    <p class="text-xs text-gray-600 mb-4">最初の1ヶ月は筋肉量よりも「週5回の運動枠のうち4回実施で勝ち」を守ることが目標です。</p>
+    <div id="milestoneList" class="space-y-2 text-sm"></div>
+  </div>
+
+  <!-- 今日の勝利条件 -->
+  <div class="bg-gray-900 text-white rounded-2xl shadow-lg p-5 mb-4">
+    <h2 class="text-lg font-bold mb-2">🏆 今日の勝利条件</h2>
+    <div class="bg-white/10 rounded-xl p-3 text-sm mb-3">
+      <div class="font-bold text-amber-300 mb-1">18:00〜18:30の運動枠を開く。</div>
+      <div>最低ラインは「ウェアに着替えて10分動いたら⭕」。土日は休養できたら勝ち。</div>
+    </div>
+    <div id="todayWinStatus" class="text-sm"></div>
+    <button onclick="document.querySelector('[data-tab=home]').click()" class="mt-3 w-full bg-amber-400 text-gray-900 py-3 rounded-xl font-bold hover:bg-amber-300">今日の記録画面へ →</button>
+  </div>
+
+  <!-- 中村式・最重要ルール -->
+  <div class="bg-amber-50 border-l-4 border-amber-400 rounded-r-xl p-4 mb-4">
+    <div class="font-bold mb-1">中村式・最重要ルール</div>
+    <div class="text-sm">完璧な運動より、週5枠のうち4回を取ること。<br>負けた週があっても、2連敗しなければ勝ち癖は継続扱いです。</div>
+  </div>
+</section>
+
+<!-- =================== ホーム タブ =================== -->
+<section id="tab-home" class="tab-panel hidden">
+  <div class="bg-white rounded-2xl shadow p-5 mb-4">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="text-lg font-bold">今日の18:00〜18:30メニュー</h2>
+      <div id="todayLabel" class="text-sm text-gray-500"></div>
+    </div>
+    <div class="bg-amber-50 border-l-4 border-amber-400 p-3 rounded text-sm mb-4">
+      <div class="font-bold text-amber-900 mb-1">🎯 勝利条件：週5枠のうち4回実施</div>
+      <div class="text-amber-800">最低ラインは「ウェアに着替えて10分動く」。土日は完全休養で回復します。</div>
+    </div>
+    <div id="todayMenu" class="text-sm space-y-1 bg-gray-50 rounded-lg p-3 mb-4"></div>
+
+    <div class="mb-4">
+      <div class="font-semibold mb-2 text-sm">運動できた？</div>
+      <div class="flex gap-2">
+        <button class="done-btn pill px-4 py-2 rounded-full border-2 border-gray-300 text-sm font-medium" data-done="true">✅ できた</button>
+        <button class="done-btn pill px-4 py-2 rounded-full border-2 border-gray-300 text-sm font-medium" data-done="false">❌ できなかった</button>
+      </div>
+      <div id="winStamp" class="mt-3 p-3 rounded-xl bg-gray-50 border text-sm text-gray-700">「できた」を押すと、今週の勝ち数がここに出ます。</div>
+    </div>
+
+    <div class="mb-4">
+      <h3 class="font-bold mb-3 text-sm">今日の計測を記録</h3>
+      <div class="grid grid-cols-2 gap-3 text-sm">
+        <label class="block"><span class="font-semibold">体重 (kg)</span><input id="mWeight" type="number" step="0.1" class="mt-1 w-full border rounded p-2"></label>
+        <label class="block"><span class="font-semibold">30分ラン距離 (km)</span><input id="mRunDistance" type="number" step="0.01" class="mt-1 w-full border rounded p-2"></label>
+        <label class="block"><span class="font-semibold">腕立て最大回数</span><input id="mPushup" type="number" class="mt-1 w-full border rounded p-2"></label>
+        <label class="block"><span class="font-semibold">プランク秒数</span><input id="mPlank" type="number" class="mt-1 w-full border rounded p-2"></label>
+      </div>
+    </div>
+
+    <button id="saveBtn" class="w-full bg-gray-900 text-white py-3 rounded-xl font-bold hover:bg-gray-700 transition">📝 今日の記録を保存</button>
+    <div id="saveStatus" class="text-center text-sm text-emerald-600 mt-2 h-5"></div>
+  </div>
+
+  <div class="bg-white rounded-2xl shadow p-5">
+    <h2 class="text-lg font-bold mb-3">今週のTODO（中村式）</h2>
+    <div id="weekTodo" class="space-y-1 text-sm"></div>
+  </div>
+</section>
+
+<!-- =================== カレンダー タブ =================== -->
+<section id="tab-calendar" class="tab-panel hidden">
+  <div class="bg-white rounded-2xl shadow p-5 mb-4">
+    <h2 class="text-lg font-bold mb-3">12ヶ月カレンダー</h2>
+    <div class="grid grid-cols-7 gap-1 text-xs font-bold text-center text-gray-500 mb-1">
+      <div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div>
+    </div>
+    <div id="calGrid" class="grid grid-cols-7 gap-1 text-sm"></div>
+    <div class="flex gap-3 text-xs mt-4 flex-wrap">
+      <div class="flex items-center gap-1"><div class="w-4 h-4 cal-done rounded"></div>運動した</div>
+      <div class="flex items-center gap-1"><div class="w-4 h-4 cal-miss rounded"></div>記録なし</div>
+      <div class="flex items-center gap-1"><div class="w-4 h-4 cal-rest rounded"></div>休養日</div>
+      <div class="flex items-center gap-1"><div class="w-4 h-4 cal-rest cal-boss rounded"></div>ボス戦</div>
+      <div class="flex items-center gap-1"><div class="w-4 h-4 cal-future rounded"></div>未来</div>
+      <div class="flex items-center gap-1"><div class="w-4 h-4 border-2 border-amber-400 rounded"></div>今日</div>
+    </div>
+  </div>
+
+  <div class="bg-white rounded-2xl shadow p-5">
+    <h2 class="text-lg font-bold mb-3">フェーズロードマップ</h2>
+    <div id="phaseList" class="space-y-2 text-sm"></div>
+  </div>
+</section>
+
+<!-- =================== グラフ タブ =================== -->
+<section id="tab-graph" class="tab-panel hidden">
+  <div class="bg-white rounded-2xl shadow p-5 mb-4">
+    <h2 class="text-lg font-bold mb-3">ボス戦：先月超え</h2>
+    <div id="bossDeltaList" class="grid sm:grid-cols-3 gap-3 text-sm"></div>
+  </div>
+  <div class="bg-white rounded-2xl shadow p-5 mb-4">
+    <h2 class="text-lg font-bold mb-3">体重の推移</h2>
+    <canvas id="weightChart" height="200"></canvas>
+  </div>
+  <div class="bg-white rounded-2xl shadow p-5">
+    <h2 class="text-lg font-bold mb-3">筋力の推移</h2>
+    <canvas id="strengthChart" height="200"></canvas>
+  </div>
+  <div class="bg-white rounded-2xl shadow p-5 mt-4">
+    <h2 class="text-lg font-bold mb-3">計測履歴</h2>
+    <div id="measureList" class="space-y-1 text-sm"></div>
+  </div>
+</section>
+
+<!-- =================== プラン タブ =================== -->
+<section id="tab-plan" class="tab-panel hidden">
+  <div class="bg-white rounded-2xl shadow p-5 mb-4">
+    <h2 class="text-lg font-bold mb-3">週のスケジュール（18:00〜18:30で完結）</h2>
+    <div class="text-sm space-y-1 bg-gray-50 p-3 rounded">
+      <div>月・水・金：ランニング30分</div>
+      <div>火・木：自重筋トレ30分</div>
+      <div>土日：完全休養（回復＝筋肉が育つ時間です）</div>
+      <div class="pt-2 font-bold text-amber-800">勝利条件：週5回の運動枠のうち4回実施で勝ち。最低ラインは10分。</div>
+    </div>
+  </div>
+  <div class="bg-white rounded-2xl shadow p-5 mb-4">
+    <h2 class="text-lg font-bold mb-3">A日（押す系＋脚）</h2>
+    <div class="text-sm space-y-1 bg-gray-50 p-3 rounded">
+      <div>1. 腕立て伏せ 3セット限界まで</div>
+      <div>2. スクワット 3セット20回</div>
+      <div>3. パイクプッシュアップ（肩）2セット</div>
+      <div>4. プランク60秒 × 2</div>
+    </div>
+  </div>
+  <div class="bg-white rounded-2xl shadow p-5 mb-4">
+    <h2 class="text-lg font-bold mb-3">B日（引く系＋脚）</h2>
+    <div class="text-sm space-y-1 bg-gray-50 p-3 rounded">
+      <div>1. テーブルロウ（頑丈な机の下に潜って斜め懸垂）3セット</div>
+      <div>2. ブルガリアンスクワット（椅子使用）左右3セット</div>
+      <div>3. ヒップリフト 3セット15回</div>
+      <div>4. サイドプランク左右45秒</div>
+    </div>
+  </div>
+  <div class="bg-white rounded-2xl shadow p-5 mb-4">
+    <h2 class="text-lg font-bold mb-3">月1回のボス戦</h2>
+    <div class="text-sm space-y-1 bg-gray-50 p-3 rounded">
+      <div>月末の土曜に、腕立て伏せの連続最高回数を記録</div>
+      <div>プランクの最長時間を記録</div>
+      <div>30分ランの走行距離を記録</div>
+      <div>体重は週1回、同じ曜日の朝だけ記録</div>
+    </div>
+  </div>
+  <div class="bg-white rounded-2xl shadow p-5">
+    <h2 class="text-lg font-bold mb-3">12ヶ月ロードマップ</h2>
+    <div id="mockList" class="space-y-2 text-sm"></div>
+  </div>
+</section>
+
+<!-- =================== 設定 タブ =================== -->
+<section id="tab-settings" class="tab-panel hidden">
+  <div class="bg-white rounded-2xl shadow p-5 mb-4">
+    <h2 class="text-lg font-bold mb-3">🔔 18:00リマインダー</h2>
+    <p class="text-sm text-gray-600 mb-3">この時刻にブラウザ通知を出します。アプリのタブを開いている時のみ動作します。</p>
+    <div class="flex items-center gap-2 mb-3">
+      <label class="text-sm font-semibold">通知時刻</label>
+      <input id="reminderTime" type="time" class="border rounded p-2 text-sm">
+    </div>
+    <div class="flex gap-2">
+      <button id="enableNotif" class="bg-gray-900 text-white px-4 py-2 rounded-lg text-sm font-bold">通知を有効にする</button>
+      <button id="testNotif" class="bg-gray-200 text-gray-800 px-4 py-2 rounded-lg text-sm font-bold">テスト通知</button>
+    </div>
+    <div id="notifStatus" class="text-sm text-gray-600 mt-2"></div>
+  </div>
+
+  <div class="bg-white rounded-2xl shadow p-5 mb-4">
+    <h2 class="text-lg font-bold mb-3">💾 データのバックアップ</h2>
+    <p class="text-sm text-gray-600 mb-3">このアプリのデータはお使いのブラウザに保存されます。定期的にバックアップしてください。</p>
+    <div class="flex gap-2 flex-wrap">
+      <button id="exportBtn" class="bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-bold">JSONエクスポート</button>
+      <label class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-bold cursor-pointer">JSONインポート<input id="importInput" type="file" accept=".json" class="hidden"></label>
+      <button id="resetBtn" class="bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-bold">全データ削除</button>
+    </div>
+  </div>
+
+  <div class="bg-white rounded-2xl shadow p-5">
+    <h2 class="text-lg font-bold mb-3">📊 統計サマリー</h2>
+    <div id="statsArea" class="text-sm space-y-1"></div>
+  </div>
+</section>
+
+</main>
+
+<script>
+//==================== 定数 ====================
+const START_DATE = new Date('2026-06-21T00:00:00');
+const GOAL_DATE  = new Date('2027-06-20T00:00:00');
+const TOTAL_DAYS = daysBetween(START_DATE, GOAL_DATE) + 1;
+const WEEKLY_TARGET = 4;
+const MIN_WIN_DURATION = 10;
+const EXERCISE_OPTIONS = [
+  'ランニング','腕立て伏せ','スクワット','パイクプッシュアップ','プランク',
+  'テーブルロウ','ブルガリアンスクワット','ヒップリフト','サイドプランク','完全休養'
+];
+const PHASES = [
+  ['第1〜4週','連勝記録を作る','週5枠のうち4回実施で勝ち。最低ラインは10分'],
+  ['2〜3ヶ月目','勝ちを測れる強さに変える','月末土曜に腕立て・プランク・30分ラン距離を測る'],
+  ['4〜6ヶ月目','アイデンティティの転換','足上げ腕立てや片足系など、できなかった種目に挑戦'],
+  ['7〜12ヶ月目','複利の回収','体重58〜60kg、見た目の変化、12ヶ月分の記録を積み上げる'],
+];
+const MOCKS = [
+  ['習慣の自動化','約2〜3ヶ月','研究では習慣定着の平均は約66日。「やるか迷う」状態を減らす'],
+  ['自分で分かる体の変化','3ヶ月','腕立て回数の増加、服の張り感、鏡での変化'],
+  ['他人に気づかれる変化','6ヶ月','周囲から「なんか変わった？」と言われ始める目安'],
+  ['体重58〜60kg到達','10〜12ヶ月','月+0.5〜1kgの健全ペースで増やす'],
+];
+const WEEK1_TODO = [
+  ['月・水・金','ランニング30分 / 会話できるペースでOK'],
+  ['火・木','自重筋トレ30分 / A日とB日を交互に実施'],
+  ['土日','完全休養 / 回復＝筋肉が育つ時間'],
+  ['週の勝利条件','週5回の運動枠のうち4回実施で勝ち'],
+  ['最悪の日','ウェアに着替えて10分動いたら⭕'],
+  ['日曜夜','「今週は勝ったか」を判定する'],
+  ['週1回の朝','同じ曜日に体重だけ記録する'],
+];
+
+// メニュー定義
+const MENUS = {
+  RUN: { title:'ランニング30分', purpose:'体力・活力・気分の底上げ', steps:[
+    '18:00 スタート',
+    '会話できるペースで30分走る',
+    'きつい日は走る・歩くを交互にしてOK',
+    '終わったら距離や気分を記録',
+  ]},
+  A: { title:'A日：押す系＋脚', purpose:'胸・肩・脚・体幹を強くする', steps:[
+    '腕立て伏せ 3セット限界まで',
+    'スクワット 3セット20回',
+    'パイクプッシュアップ（肩）2セット',
+    'プランク60秒 × 2',
+  ]},
+  B: { title:'B日：引く系＋脚', purpose:'背中・脚・お尻・体幹を強くする', steps:[
+    'テーブルロウ（頑丈な机の下に潜って斜め懸垂）3セット',
+    'ブルガリアンスクワット（椅子使用）左右3セット',
+    'ヒップリフト 3セット15回',
+    'サイドプランク左右45秒',
+  ]},
+  REST: { title:'完全休養', purpose:'回復＝筋肉が育つ時間', steps:[
+    '運動は入れない',
+    '睡眠と食事を整える',
+    '必要なら体重やボス戦の数字を見返す',
+    '日曜夜は「今週は勝ったか」を判定する',
+  ]},
+  BOSS: { title:'月1回のボス戦', purpose:'先月の自分に勝つ', steps:[
+    '腕立て伏せの連続最高回数を記録',
+    'プランクの最長時間を記録',
+    '30分ランの走行距離を記録',
+    '数字を見て「先月超え」を確認する',
+  ]},
+};
+
+function getScheduleForDate(dateKey){
+  const d = new Date(dateKey + 'T00:00:00');
+  const dow = d.getDay();
+  if(isBossDay(d)){
+    return { code:'BOSS', label:'月1回のボス戦', time:'計測', passLine:'腕立て・プランク・30分ラン距離を記録。運動枠の勝敗には数えない' };
+  }
+  if(dow === 1 || dow === 3 || dow === 5){
+    return { code:'RUN', label:'ランニング', time:'30分', passLine:'18:00〜18:30に30分走る。きつい日はウォーク＆ランでOK' };
+  }
+  if(dow === 2 || dow === 4){
+    const code = getStrengthCodeForDate(d);
+    return { code, label:`自重筋トレ${code}`, time:'30分', passLine:'A日とB日を交互に実施。最低10分でも勝ち' };
+  }
+  return { code:'REST', label:'完全休養', time:'休養', passLine:'回復＝筋肉が育つ時間。運動しないことが今日のメニュー' };
+}
+
+function getStrengthCodeForDate(date){
+  let count = 0;
+  const d = new Date(START_DATE);
+  while(d <= date){
+    const dow = d.getDay();
+    if(dow === 2 || dow === 4) count++;
+    d.setDate(d.getDate()+1);
+  }
+  return count % 2 === 1 ? 'A' : 'B';
+}
+
+function isWorkoutSlot(dateKey){
+  const dow = new Date(dateKey + 'T00:00:00').getDay();
+  return dow >= 1 && dow <= 5;
+}
+
+function isBossDay(date){
+  const d = new Date(date);
+  if(d.getDay() !== 6) return false;
+  const nextSaturday = new Date(d);
+  nextSaturday.setDate(d.getDate()+7);
+  return nextSaturday.getMonth() !== d.getMonth();
+}
+
+//==================== 状態 ====================
+const STORAGE_KEY = 'nakamura_exercise_app_v2';
+let state = loadState();
+let currentDate = todayStr();
+let charts = {};
+
+function loadState(){
+  try{
+    const s = localStorage.getItem(STORAGE_KEY);
+    if(s) return JSON.parse(s);
+  }catch(e){}
+  return { records:{}, measurements:[], photos:[], settings:{ reminderTime:'18:00', notificationEnabled:false } };
+}
+function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+function todayStr(){
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function dateStr(d){
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function daysBetween(a,b){ return Math.floor((b - a)/86400000); }
+
+//==================== タブ切り替え ====================
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    const target = btn.dataset.tab;
+    document.querySelectorAll('.tab-panel').forEach(p=>p.classList.add('hidden'));
+    document.getElementById('tab-'+target).classList.remove('hidden');
+    if(target==='goal') renderGoal();
+    if(target==='home') renderHome();
+    if(target==='calendar') renderCalendar();
+    if(target==='graph') renderCharts();
+    if(target==='plan') renderPlan();
+    if(target==='settings') renderSettings();
+    window.scrollTo({top:0, behavior:'smooth'});
+  });
+});
+
+//==================== 達成基準の計算 ====================
+function weekStart(date){
+  const d = new Date(date);
+  const diff = (d.getDay()+6)%7;
+  d.setDate(d.getDate()-diff);
+  d.setHours(0,0,0,0);
+  return d;
+}
+
+function calcWeeklyStats(){
+  const records = state.records;
+  const today = new Date();
+  today.setHours(0,0,0,0);
+  const first = weekStart(START_DATE);
+  const current = weekStart(today);
+  const weeks = [];
+  for(const d = new Date(first); d <= current; d.setDate(d.getDate()+7)){
+    let done = 0;
+    let slots = 0;
+    for(let i=0;i<5;i++){
+      const day = new Date(d);
+      day.setDate(d.getDate()+i);
+      if(day < START_DATE || day > today || day > GOAL_DATE) continue;
+      slots++;
+      const key = dateStr(day);
+      const r = records[key];
+      if(r && r.done===true && (r.duration || 0) >= MIN_WIN_DURATION) done++;
+    }
+    if(slots > 0){
+      const weekEnd = new Date(d);
+      weekEnd.setDate(d.getDate()+4);
+      weekEnd.setHours(0,0,0,0);
+      weeks.push({ start: dateStr(d), done, slots, won: done >= WEEKLY_TARGET, current: dateStr(d) === dateStr(current), completed: weekEnd < today || dateStr(d) !== dateStr(current) });
+    }
+  }
+  const currentWeek = weeks.find(w=>w.current) || { done:0, slots:0, won:false };
+  const wonWeeks = weeks.filter(w=>w.won).length;
+  const completedWeeks = weeks.filter(w=>w.completed);
+  let lossStreak = 0;
+  for(let i=completedWeeks.length-1;i>=0;i--){
+    if(completedWeeks[i].won) break;
+    lossStreak++;
+  }
+  let longestWinStreak = 0;
+  let run = 0;
+  completedWeeks.forEach(w=>{
+    if(w.won){
+      run++;
+      longestWinStreak = Math.max(longestWinStreak, run);
+    }else{
+      run = 0;
+    }
+  });
+  return { weeks, currentWeek, wonWeeks, totalWeeks: weeks.length, completedWeeks, lossStreak, longestWinStreak };
+}
+
+function calcAchievements(){
+  const today = new Date();
+  const records = state.records;
+  const allDates = Object.keys(records);
+  const workoutRecordDates = allDates.filter(d => isWorkoutSlot(d));
+  const doneDates = workoutRecordDates.filter(d => records[d].done === true).sort();
+  const tenMinDates = doneDates.filter(d => (records[d].duration || 0) >= MIN_WIN_DURATION);
+  const sukkiriArr = allDates.map(d => records[d].sukkiri).filter(x => x);
+  const confArr = allDates.map(d => records[d].confidence).filter(x => x);
+  const weekly = calcWeeklyStats();
+
+  let plannedSlots = 0;
+  for(let i=0;i<TOTAL_DAYS;i++){
+    const d = new Date(START_DATE);
+    d.setDate(d.getDate()+i);
+    if(d > today || d > GOAL_DATE) break;
+    if(isWorkoutSlot(dateStr(d))) plannedSlots++;
+  }
+
+  const ms = state.measurements.slice().sort((a,b)=>a.date.localeCompare(b.date));
+  const bossRecords = ms.filter(m => m.pushup || m.plank || m.runDistance);
+  const weightRecords = ms.filter(m => m.weight);
+  const first = bossRecords[0], last = bossRecords[bossRecords.length-1];
+  const strength = {
+    pushup: { first: first?.pushup, last: last?.pushup, improved: bossRecords.length>=2 && last.pushup>first.pushup },
+    plank: { first: first?.plank, last: last?.plank, improved: bossRecords.length>=2 && last.plank>first.plank },
+    runDistance: { first: first?.runDistance, last: last?.runDistance, improved: bossRecords.length>=2 && last.runDistance>first.runDistance },
+  };
+  const strengthCount = (strength.pushup.improved?1:0)+(strength.plank.improved?1:0)+(strength.runDistance.improved?1:0);
+  const latestWeight = weightRecords[weightRecords.length-1]?.weight || null;
+
+  let recoveryCount = 0;
+  const sortedAll = workoutRecordDates.slice().sort();
+  for(let i=1;i<sortedAll.length;i++){
+    const prev = records[sortedAll[i-1]];
+    const cur = records[sortedAll[i]];
+    if(prev && prev.done===false && cur && cur.done===true) recoveryCount++;
+  }
+
+  const avgSukkiri = sukkiriArr.length ? sukkiriArr.reduce((a,b)=>a+b,0)/sukkiriArr.length : 0;
+  const avgConf = confArr.length ? confArr.reduce((a,b)=>a+b,0)/confArr.length : 0;
+
+  return { doneDates, tenMinDates, plannedSlots, weekly, strength, strengthCount, recoveryCount, avgSukkiri, avgConf, ms, bossRecords, weightRecords, latestWeight };
+}
+
+//==================== GOALタブ描画 ====================
+function renderGoal(){
+  const now = new Date();
+  const daysLeft = Math.max(0, daysBetween(now, GOAL_DATE));
+  const daysElapsed = Math.max(0, Math.min(TOTAL_DAYS, daysBetween(START_DATE, now)+1));
+  const timelinePct = Math.min(100, Math.round(daysElapsed/TOTAL_DAYS*100));
+
+  document.getElementById('goalDaysLeft').textContent = daysLeft;
+  document.getElementById('goalDaysElapsed').textContent = daysElapsed;
+  document.getElementById('goalTimeline').style.width = timelinePct+'%';
+  document.getElementById('countdownBadge').textContent = `残り${daysLeft}日`;
+
+  const a = calcAchievements();
+
+  // 6つの達成基準
+  const weeklyRate = a.weekly.totalWeeks ? Math.round(a.weekly.wonWeeks/a.weekly.totalWeeks*100) : 0;
+  const weightPct = a.weekly.totalWeeks ? Math.min(100, Math.round(a.weightRecords.length/a.weekly.totalWeeks*100)) : 0;
+  const latestWeightPct = a.latestWeight ? Math.min(100, Math.round(a.latestWeight/58*100)) : 0;
+  const items = [
+    {
+      icon:'📅', name:'週の勝利', goal:'週5回の運動枠のうち4回実施で勝ち',
+      current: a.weekly.wonWeeks, target: a.weekly.totalWeeks,
+      detail: `勝った週 ${a.weekly.wonWeeks} / ${a.weekly.totalWeeks}週（週勝率 ${weeklyRate}%）`,
+      pct: weeklyRate,
+    },
+    {
+      icon:'🔥', name:'今週の勝ち癖', goal:'今週4回以上で勝ち',
+      current: a.weekly.currentWeek.done, target: WEEKLY_TARGET,
+      detail: `今週：${a.weekly.currentWeek.done} / ${WEEKLY_TARGET}回（最低${MIN_WIN_DURATION}分以上でカウント）`,
+      pct: Math.min(100, Math.round(a.weekly.currentWeek.done/WEEKLY_TARGET*100)),
+    },
+    {
+      icon:'💪', name:'ボス戦', goal:'腕立て・プランク・30分ラン距離が先月より伸びる',
+      current: a.strengthCount, target: 3,
+      detail: a.bossRecords.length>=2
+        ? `腕立て${a.strength.pushup.improved?'⬆️':'='}、プランク${a.strength.plank.improved?'⬆️':'='}、ラン距離${a.strength.runDistance.improved?'⬆️':'='}（${a.strengthCount}/3項目で向上）`
+        : `月末土曜のボス戦記録が2回分必要です（現在${a.bossRecords.length}件）`,
+      pct: Math.min(100, Math.round(a.strengthCount/3*100)),
+    },
+    {
+      icon:'⚖️', name:'体重記録', goal:'週1回、同じ曜日の朝に体重を記録',
+      current: a.weightRecords.length, target: a.weekly.totalWeeks,
+      detail: `体重記録 ${a.weightRecords.length}件 / 経過 ${a.weekly.totalWeeks}週`,
+      pct: weightPct,
+    },
+    {
+      icon:'😊', name:'記録の積み上げ', goal:'「今日もやった」の記録を残す',
+      current: a.tenMinDates.length, target: Math.max(1, a.plannedSlots),
+      detail: `10分以上の達成記録 ${a.tenMinDates.length}日 / 予定枠 ${a.plannedSlots}日`,
+      pct: a.plannedSlots ? Math.min(100, Math.round(a.tenMinDates.length/a.plannedSlots*100)) : 0,
+    },
+    {
+      icon:'📈', name:'体づくり', goal:'体重58〜60kgを10〜12ヶ月で目指す',
+      current: a.latestWeight || '-',
+      target: 58,
+      detail: a.latestWeight ? `最新体重 ${a.latestWeight}kg / 目安 58〜60kg` : 'まずは週1回の体重記録から開始',
+      pct: latestWeightPct,
+    },
+  ];
+
+  const list = document.getElementById('achievementList');
+  list.innerHTML = '';
+  items.forEach(it=>{
+    const achieved = it.pct >= 100;
+    const className = achieved ? 'achievement-done' : 'achievement-pending';
+    const status = achieved ? '<span class="text-emerald-600 font-bold">✅ 達成</span>' : `<span class="text-amber-700 font-bold">進行中 ${it.pct}%</span>`;
+    const barClass = achieved ? '' : (it.pct >= 50 ? 'warn' : 'danger');
+    const div = document.createElement('div');
+    div.className = `${className} p-3 rounded-r-lg`;
+    div.innerHTML = `
+      <div class="flex items-center justify-between mb-1 flex-wrap gap-2">
+        <div class="font-bold">${it.icon} ${it.name}</div>
+        ${status}
+      </div>
+      <div class="text-sm text-gray-700 mb-1">${it.goal}</div>
+      <div class="text-xs text-gray-600 mb-2">${it.detail}</div>
+      <div class="progress-bar"><div class="progress-fill ${barClass}" style="width:${it.pct}%"></div></div>
+    `;
+    list.appendChild(div);
+  });
+
+  // 総合達成度
+  const overall = Math.round(items.reduce((s,i)=>s+i.pct,0)/items.length);
+  document.getElementById('goalOverallRate').textContent = overall + '%';
+
+  // フェーズ1マイルストーン
+  const first4Weeks = a.weekly.weeks.slice(0,4);
+  const first4Wins = first4Weeks.filter(w=>w.won).length;
+  const milestoneItems = [
+    { label:'第1〜4週で4週連続の勝ちを作る', ok: first4Wins>=4, detail:`現在 ${first4Wins} / 4週勝ち` },
+    { label:'今週の運動枠で4回以上取る', ok: a.weekly.currentWeek.done>=WEEKLY_TARGET, detail:`今週 ${a.weekly.currentWeek.done} / ${WEEKLY_TARGET}回` },
+    { label:'最低10分の実施記録を積み上げる', ok: a.tenMinDates.length>=10, detail:`10分以上の記録 ${a.tenMinDates.length}日` },
+    { label:'週1回の体重記録を始める', ok: a.weightRecords.length>=1, detail:`体重記録 ${a.weightRecords.length}件` },
+    { label:'月1回のボス戦を記録する', ok: a.bossRecords.length>=1, detail:`ボス戦記録 ${a.bossRecords.length}件` },
+    { label:'日曜夜に「今週は勝ったか」を確認する', ok: a.weekly.totalWeeks>=1, detail:`週の勝利条件：4回以上実施` },
+    { label:'負けた週があっても2連敗しない', ok: a.recoveryCount>=1 || a.weekly.wonWeeks>0, detail:`復帰記録 ${a.recoveryCount}回 / 勝った週 ${a.weekly.wonWeeks}週` },
+  ];
+  const mlist = document.getElementById('milestoneList');
+  mlist.innerHTML = '';
+  milestoneItems.forEach(m=>{
+    const div = document.createElement('div');
+    div.className = `flex items-start gap-2 p-2 rounded ${m.ok?'bg-emerald-50':'bg-gray-50'}`;
+    div.innerHTML = `
+      <div class="text-lg leading-none mt-0.5">${m.ok?'✅':'⬜'}</div>
+      <div class="flex-1">
+        <div class="${m.ok?'font-bold text-emerald-800':'text-gray-700'}">${m.label}</div>
+        <div class="text-xs text-gray-500">${m.detail}</div>
+      </div>
+    `;
+    mlist.appendChild(div);
+  });
+  const milestoneScore = milestoneItems.filter(x=>x.ok).length;
+  const msHeader = document.querySelector('#tab-goal h2');
+  // 達成数を表示
+  const milestoneScoreText = document.createElement('div');
+
+  // 今日の勝利条件
+  const today = todayStr();
+  const r = state.records[today];
+  const sched = getScheduleForDate(today);
+  let html = '';
+  if(r && r.done===true){
+    const durationText = r.duration === 0 ? '完全休養' : `${r.duration||'?'}分`;
+    html = `<div class="bg-emerald-500/20 border border-emerald-400 rounded-xl p-3"><div class="font-bold text-emerald-300">🎉 今日の勝利条件 達成！</div><div class="text-xs text-gray-300 mt-1">${durationText}で記録済み</div></div>`;
+  }else if(r && r.done===false){
+    html = `<div class="bg-amber-500/20 border border-amber-400 rounded-xl p-3"><div class="font-bold text-amber-300">次の運動枠で復帰しよう</div><div class="text-xs text-gray-300 mt-1">ウェアに着替えて10分だけ動けばOK</div></div>`;
+  }else if(sched.code === 'REST'){
+    html = `<div class="bg-white/10 rounded-xl p-3 text-sm">今日は完全休養日です。回復できたら「できた」で記録してOK。</div>`;
+  }else{
+    html = `<div class="bg-white/10 rounded-xl p-3 text-sm">まだ今日の記録がありません。18:00〜18:30に${sched.label}。最低10分動けば「今日も勝ち」。</div>`;
+  }
+  document.getElementById('todayWinStatus').innerHTML = html;
+
+  updateBadges();
+}
+
+//==================== ホーム ====================
+function renderTodayMenu(){
+  const sched = getScheduleForDate(currentDate);
+  const el = document.getElementById('todayMenu');
+  const menu = MENUS[sched.code];
+  const codeColors = { RUN:'bg-blue-100 text-blue-800', A:'bg-red-100 text-red-800', B:'bg-purple-100 text-purple-800', REST:'bg-emerald-100 text-emerald-800' };
+  el.innerHTML = `
+    <div class="flex items-center justify-between mb-2 flex-wrap gap-2">
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="${codeColors[sched.code]||'bg-gray-100'} text-xs font-bold px-2 py-1 rounded-full">${sched.code}</span>
+        <span class="font-bold">${sched.label}</span>
+        <span class="text-xs text-gray-500">（${sched.time}）</span>
+      </div>
+    </div>
+    <div class="text-xs text-gray-600 mb-2">🎯 目的：${menu.purpose} ／ 合格ライン：<span class="font-bold text-amber-700">${sched.passLine}</span></div>
+    <div class="border-t pt-2">
+      <div class="text-xs font-bold text-gray-700 mb-1">${menu.title}</div>
+      ${menu.steps.map((s,i)=>`<div>${i+1}. ${s}</div>`).join('')}
+    </div>
+  `;
+}
+
+function renderHome(){
+  document.getElementById('todayLabel').textContent = currentDate;
+  renderTodayMenu();
+
+  loadRecordIntoForm(currentDate);
+  loadMeasurementIntoForm(currentDate);
+  renderWinStampFromState(currentDate);
+
+  const wt = document.getElementById('weekTodo');
+  wt.innerHTML = '';
+  WEEK1_TODO.forEach(([d,t])=>{
+    const div = document.createElement('div');
+    div.className = 'flex gap-2 p-2 bg-gray-50 rounded';
+    div.innerHTML = `<div class="font-bold text-gray-700 min-w-20">${d}</div><div>${t}</div>`;
+    wt.appendChild(div);
+  });
+
+  updateBadges();
+}
+
+document.querySelectorAll('.done-btn').forEach(b=>{
+  b.addEventListener('click', ()=>{
+    document.querySelectorAll('.done-btn').forEach(x=>x.classList.remove('selected'));
+    b.classList.add('selected');
+    renderWinStamp(currentDate, b.dataset.done==='true', false);
+  });
+});
+document.querySelectorAll('.dur-btn').forEach(b=>{
+  b.addEventListener('click', ()=>{
+    document.querySelectorAll('.dur-btn').forEach(x=>x.classList.remove('selected'));
+    b.classList.add('selected');
+  });
+});
+document.querySelectorAll('.kintore-btn').forEach(b=>{
+  b.addEventListener('click', ()=>{
+    document.querySelectorAll('.kintore-btn').forEach(x=>x.classList.remove('selected'));
+    b.classList.add('selected');
+  });
+});
+
+function loadRecordIntoForm(date){
+  renderTodayMenu();
+  const r = state.records[date];
+  document.querySelectorAll('.done-btn').forEach(x=>x.classList.remove('selected'));
+  if(!r) return;
+  document.querySelectorAll('.done-btn').forEach(x=>{ if(String(r.done)===x.dataset.done) x.classList.add('selected'); });
+}
+
+function loadMeasurementIntoForm(date){
+  const m = state.measurements.slice().reverse().find(x=>x.date===date);
+  document.getElementById('mWeight').value = m?.weight || '';
+  document.getElementById('mRunDistance').value = m?.runDistance || '';
+  document.getElementById('mPushup').value = m?.pushup || '';
+  document.getElementById('mPlank').value = m?.plank || '';
+}
+
+function countWeekWinsWithOverride(dateKey, doneOverride){
+  const target = new Date(dateKey + 'T00:00:00');
+  const start = weekStart(target);
+  let done = 0;
+  for(let i=0;i<5;i++){
+    const d = new Date(start);
+    d.setDate(start.getDate()+i);
+    const k = dateStr(d);
+    if(d < START_DATE || d > GOAL_DATE) continue;
+    if(k === dateKey){
+      if(doneOverride && isWorkoutSlot(k)) done++;
+      continue;
+    }
+    const r = state.records[k];
+    if(r && r.done===true && (r.duration || 0) >= MIN_WIN_DURATION) done++;
+  }
+  return done;
+}
+
+function renderWinStampFromState(dateKey){
+  const r = state.records[dateKey];
+  const box = document.getElementById('winStamp');
+  if(!box) return;
+  if(!r){
+    box.className = 'mt-3 p-3 rounded-xl bg-gray-50 border text-sm text-gray-700';
+    box.textContent = '「できた」を押すと、今週の勝ち数がここに出ます。';
+    return;
+  }
+  renderWinStamp(dateKey, r.done===true, true);
+}
+
+function renderWinStamp(dateKey, done, saved){
+  const box = document.getElementById('winStamp');
+  if(!box) return;
+  const sched = getScheduleForDate(dateKey);
+  if(done){
+    const weekDone = countWeekWinsWithOverride(dateKey, true);
+    const remaining = Math.max(0, WEEKLY_TARGET - weekDone);
+    const main = sched.code === 'REST' || sched.code === 'BOSS' ? '今日も勝ち：休む判断も勝ちです' : `今日も勝ち：今週${weekDone}勝目`;
+    const sub = remaining === 0 ? '今週クリア。勝ち癖、守れています。' : `あと${remaining}回で今週クリア`;
+    box.className = 'mt-3 p-3 rounded-xl bg-emerald-50 border border-emerald-300 text-sm text-emerald-900';
+    box.innerHTML = `<div class="font-bold">${saved?'保存済み：':''}${main}</div><div class="text-xs mt-1">${sub}</div>`;
+  }else{
+    box.className = 'mt-3 p-3 rounded-xl bg-amber-50 border border-amber-300 text-sm text-amber-900';
+    box.innerHTML = '<div class="font-bold">今日は未達でも、勝ち癖はまだ切れていません。</div><div class="text-xs mt-1">次の運動枠で10分だけ戻れば継続扱いです。</div>';
+  }
+}
+
+document.getElementById('saveBtn').addEventListener('click', ()=>{
+  const doneEl = document.querySelector('.done-btn.selected');
+  const sched = getScheduleForDate(currentDate);
+  const done = doneEl ? doneEl.dataset.done==='true' : null;
+  const duration = done ? (sched.code === 'REST' || sched.code === 'BOSS' ? 0 : 30) : null;
+  const kintore = done && (sched.code === 'A' || sched.code === 'B') ? sched.code : (sched.code === 'REST' || sched.code === 'BOSS' ? 'none' : null);
+  state.records[currentDate] = {
+    done,
+    duration,
+    kintore,
+    exercises: sched.code === 'RUN' ? ['ランニング'] : sched.code === 'A' ? ['腕立て伏せ','スクワット','パイクプッシュアップ','プランク'] : sched.code === 'B' ? ['テーブルロウ','ブルガリアンスクワット','ヒップリフト','サイドプランク'] : sched.code === 'BOSS' ? ['ボス戦'] : ['完全休養'],
+    savedAt: new Date().toISOString(),
+  };
+  saveMeasurementFromForm(currentDate);
+  saveState();
+  const s = document.getElementById('saveStatus');
+  s.textContent = done === true ? '✅ 保存しました — 今日も勝ち！' : '✅ 保存しました';
+  setTimeout(()=>s.textContent='', 2500);
+  renderWinStamp(currentDate, done===true, true);
+  updateBadges();
+});
+
+function saveMeasurementFromForm(date){
+  const entry = {
+    date,
+    weight: parseFloat(document.getElementById('mWeight').value)||null,
+    runDistance: parseFloat(document.getElementById('mRunDistance').value)||null,
+    pushup: parseInt(document.getElementById('mPushup').value)||null,
+    plank: parseInt(document.getElementById('mPlank').value)||null,
+  };
+  if(!entry.weight && !entry.runDistance && !entry.pushup && !entry.plank) return;
+  const existing = state.measurements.find(m=>m.date===date);
+  if(existing){
+    ['weight','runDistance','pushup','plank'].forEach(key=>{
+      if(entry[key] !== null) existing[key] = entry[key];
+    });
+    existing.savedAt = new Date().toISOString();
+  }else{
+    state.measurements.push({ ...entry, savedAt: new Date().toISOString() });
+  }
+}
+
+//==================== バッジ ====================
+function updateBadges(){
+  const now = new Date();
+  const a = calcAchievements();
+  const rate = a.weekly.totalWeeks ? Math.round(a.weekly.wonWeeks/a.weekly.totalWeeks*100) : 0;
+  const currentDone = a.weekly.currentWeek.done || 0;
+  const remaining = Math.max(0, WEEKLY_TARGET - currentDone);
+  document.getElementById('streakBadge').textContent = `今週 ${a.weekly.currentWeek.done}/${WEEKLY_TARGET}勝ち`;
+  document.getElementById('achievementBadge').textContent = `週勝率 ${rate}% (${a.weekly.wonWeeks}/${a.weekly.totalWeeks}週)`;
+  document.getElementById('weeklyWinText').textContent = `今週 ${currentDone} / ${WEEKLY_TARGET}勝ち`;
+  document.getElementById('weeklyWinSub').textContent = remaining === 0 ? '今週クリア。勝ち癖、守れています。' : `あと${remaining}回で今週クリア`;
+  document.getElementById('weeklyWinFill').style.width = `${Math.min(100, Math.round(currentDone/WEEKLY_TARGET*100))}%`;
+  document.getElementById('titleBadge').textContent = getTitleBadge(a);
+  const lossText = a.weekly.lossStreak === 0
+    ? '負けた週があっても、2連敗しなければ勝ち癖は継続。'
+    : a.weekly.lossStreak === 1
+      ? '1敗。まだ勝ち癖は切れていません。次週で復帰すれば継続扱い。'
+      : `${a.weekly.lossStreak}連敗中。今日は10分だけで立て直す週です。`;
+  document.getElementById('lossRuleText').textContent = lossText;
+  const daysLeft = Math.max(0, daysBetween(now, GOAL_DATE));
+  document.getElementById('countdownBadge').textContent = `残り${daysLeft}日`;
+}
+
+function getTitleBadge(a){
+  const daysElapsed = Math.max(0, Math.min(TOTAL_DAYS, daysBetween(START_DATE, new Date())+1));
+  if(daysElapsed >= 365) return 'やり切れる人';
+  if(daysElapsed >= 180) return '体が変わり始めた人';
+  if(daysElapsed >= 90) return '運動する人';
+  if(a.weekly.longestWinStreak >= 4) return '習慣化フェーズ達成';
+  if(a.weekly.wonWeeks >= 1) return '始動した人';
+  return 'これから始める人';
+}
+
+//==================== カレンダー ====================
+function renderCalendar(){
+  const grid = document.getElementById('calGrid');
+  grid.innerHTML = '';
+  const startDow = START_DATE.getDay();
+  for(let i=0;i<startDow;i++){
+    const empty = document.createElement('div');
+    empty.className = 'cal-day';
+    grid.appendChild(empty);
+  }
+  const today = todayStr();
+  for(let i=0;i<TOTAL_DAYS;i++){
+    const d = new Date(START_DATE);
+    d.setDate(d.getDate()+i);
+    const k = dateStr(d);
+    const div = document.createElement('button');
+    div.className = 'cal-day rounded-lg flex flex-col items-center justify-center text-xs p-1 hover:opacity-80';
+    const rec = state.records[k];
+    const sched = getScheduleForDate(k);
+    const bossDay = sched.code === 'BOSS';
+    if(k > today){
+      div.classList.add('cal-future');
+    }else if(rec && rec.done===true){
+      div.classList.add('cal-done');
+    }else if(sched.code === 'REST' || bossDay){
+      div.classList.add('cal-rest');
+    }else{
+      div.classList.add('cal-miss');
+    }
+    if(bossDay) div.classList.add('cal-boss');
+    if(k===today) div.classList.add('cal-today');
+    const recText = bossDay ? 'BOSS' : (rec && rec.done ? (rec.duration===0 ? '休' : `${rec.duration||''}分`) : sched.code);
+    div.innerHTML = `<div class="font-bold">${d.getMonth()+1}/${d.getDate()}</div><div class='text-[10px]'>${recText}</div>`;
+    div.addEventListener('click', ()=>{
+      currentDate = k;
+      document.querySelector('[data-tab="home"]').click();
+      loadRecordIntoForm(k);
+      document.getElementById('todayLabel').textContent = k + (k===today? ' (今日)':'');
+    });
+    grid.appendChild(div);
+  }
+  const pl = document.getElementById('phaseList');
+  pl.innerHTML = '';
+  PHASES.forEach(([range,name,goal])=>{
+    const div = document.createElement('div');
+    div.className = 'flex gap-3 p-2 bg-gray-50 rounded';
+    div.innerHTML = `<div class="font-bold text-gray-700 min-w-32">${range}</div><div><div class="font-bold">${name}</div><div class="text-gray-600">${goal}</div></div>`;
+    pl.appendChild(div);
+  });
+}
+
+//==================== グラフ ====================
+function renderCharts(){
+  const ms = state.measurements.slice().sort((a,b)=>a.date.localeCompare(b.date));
+  renderBossDelta(ms);
+  renderMeasure();
+  drawChart('weightChart', {
+    labels: ms.map(m=>m.date.slice(5)),
+    datasets:[{ label:'体重 (kg)', data: ms.map(m=>m.weight||null), borderColor:'#f59e0b', backgroundColor:'#f59e0b33', tension:0.3, spanGaps:true }]
+  }, {});
+
+  drawChart('strengthChart', {
+    labels: ms.map(m=>m.date.slice(5)),
+    datasets:[
+      { label:'腕立て (回)', data: ms.map(m=>m.pushup||null), borderColor:'#8b5cf6', backgroundColor:'#8b5cf633', tension:0.3, spanGaps:true },
+      { label:'プランク (秒)', data: ms.map(m=>m.plank||null), borderColor:'#06b6d4', backgroundColor:'#06b6d433', tension:0.3, spanGaps:true },
+      { label:'30分ラン距離 (km)', data: ms.map(m=>m.runDistance||null), borderColor:'#ef4444', backgroundColor:'#ef444433', tension:0.3, spanGaps:true },
+    ]
+  }, {});
+}
+
+function renderBossDelta(measurements){
+  const el = document.getElementById('bossDeltaList');
+  if(!el) return;
+  const bossRecords = measurements.filter(m => m.pushup || m.plank || m.runDistance);
+  if(bossRecords.length < 2){
+    el.innerHTML = '<div class="sm:col-span-3 text-gray-500 bg-gray-50 rounded-lg p-3">ボス戦を2回記録すると、「先月 +3回」のように過去の自分への勝ちが表示されます。</div>';
+    return;
+  }
+  const prev = bossRecords[bossRecords.length-2];
+  const last = bossRecords[bossRecords.length-1];
+  const cards = [
+    ['腕立て', last.pushup, prev.pushup, '回', 0],
+    ['プランク', last.plank, prev.plank, '秒', 0],
+    ['30分ラン', last.runDistance, prev.runDistance, 'km', 2],
+  ];
+  el.innerHTML = cards.map(([label,lastVal,prevVal,unit,digits])=>{
+    const hasBoth = Number.isFinite(Number(lastVal)) && Number.isFinite(Number(prevVal));
+    const diff = hasBoth ? Number(lastVal) - Number(prevVal) : null;
+    const sign = diff === null ? '' : diff > 0 ? '+' : '';
+    const diffText = diff === null ? '記録待ち' : `先月 ${sign}${diff.toFixed(digits)}${unit}`;
+    const tone = diff === null ? 'bg-gray-50 border-gray-200 text-gray-700' : diff > 0 ? 'bg-emerald-50 border-emerald-300 text-emerald-900' : diff === 0 ? 'bg-amber-50 border-amber-300 text-amber-900' : 'bg-rose-50 border-rose-300 text-rose-900';
+    const caption = diff === null ? '2回分の記録が必要' : diff > 0 ? '先月の自分に勝ち' : diff === 0 ? '維持できています' : '次回の伸びしろ';
+    return `<div class="${tone} border rounded-xl p-3"><div class="font-bold">${label}</div><div class="text-xl font-bold mt-1">${diffText}</div><div class="text-xs mt-1">${caption}</div></div>`;
+  }).join('');
+}
+function drawChart(id, data, optsExtra){
+  const ctx = document.getElementById(id);
+  if(!ctx) return;
+  if(charts[id]) charts[id].destroy();
+  charts[id] = new Chart(ctx, {
+    type:'line',
+    data,
+    options:Object.assign({ responsive:true, plugins:{ legend:{ position:'bottom' } } }, optsExtra)
+  });
+}
+
+//==================== 計測 ====================
+function renderMeasure(){
+  const list = document.getElementById('measureList');
+  list.innerHTML = '';
+  const ms = state.measurements.slice().sort((a,b)=>b.date.localeCompare(a.date));
+  if(ms.length===0){
+    list.innerHTML = '<div class="text-gray-500">まだ計測記録はありません。</div>';
+  }else{
+    ms.forEach((m,idx)=>{
+      const div = document.createElement('div');
+      div.className = 'flex items-center justify-between p-2 bg-gray-50 rounded gap-2 flex-wrap';
+      div.innerHTML = `<div class="font-bold">${m.date}</div>
+        <div class="text-xs text-gray-700 flex-1">${m.weight?`体重 ${m.weight}kg`:''} ${m.pushup?`/ 腕立て ${m.pushup}回`:''} ${m.plank?`/ プランク ${m.plank}秒`:''} ${m.runDistance?`/ 30分ラン ${m.runDistance}km`:''}</div>
+        <button data-idx="${idx}" class="del-m text-red-500 text-xs">削除</button>`;
+      list.appendChild(div);
+    });
+    list.querySelectorAll('.del-m').forEach(b=>{
+      b.addEventListener('click', ()=>{
+        const sorted = state.measurements.slice().sort((a,b)=>b.date.localeCompare(a.date));
+        const target = sorted[Number(b.dataset.idx)];
+        state.measurements = state.measurements.filter(x=>!(x.date===target.date && x.savedAt===target.savedAt));
+        saveState(); renderMeasure();
+      });
+    });
+  }
+
+}
+
+function renderPlan(){
+  const ml = document.getElementById('mockList');
+  if(!ml) return;
+  ml.innerHTML = '';
+  MOCKS.forEach(([d,name,desc])=>{
+    const div = document.createElement('div');
+    div.className = 'p-2 bg-gray-50 rounded';
+    div.innerHTML = `<div class="font-bold">${d}：${name}</div><div class="text-gray-600">${desc}</div>`;
+    ml.appendChild(div);
+  });
+}
+
+//==================== 設定 ====================
+function renderSettings(){
+  document.getElementById('reminderTime').value = state.settings.reminderTime || '18:00';
+  const ns = document.getElementById('notifStatus');
+  if(typeof Notification==='undefined'){
+    ns.textContent = 'このブラウザは通知に対応していません。';
+  }else if(Notification.permission==='granted'){
+    ns.textContent = `✅ 通知許可済み（時刻: ${state.settings.reminderTime}）。このタブを開いている間、毎日その時刻に通知します。`;
+  }else if(Notification.permission==='denied'){
+    ns.textContent = '⚠️ 通知がブロックされています。ブラウザ設定から許可してください。';
+  }else{
+    ns.textContent = '通知はまだ有効ではありません。';
+  }
+
+  const stats = document.getElementById('statsArea');
+  const records = state.records;
+  const dates = Object.keys(records);
+  const a = calcAchievements();
+  const doneCount = a.tenMinDates.length;
+  stats.innerHTML = `
+    <div>📝 記録した日数：${dates.length}日</div>
+    <div>✅ 10分以上できた運動枠：${doneCount}日</div>
+    <div>🏆 勝った週：${a.weekly.wonWeeks} / ${a.weekly.totalWeeks}週</div>
+    <div>⚖️ 体重記録：${a.weightRecords.length}件 / ボス戦記録：${a.bossRecords.length}件</div>
+  `;
+}
+
+document.getElementById('reminderTime').addEventListener('change', (e)=>{
+  state.settings.reminderTime = e.target.value;
+  saveState();
+  renderSettings();
+});
+
+document.getElementById('enableNotif').addEventListener('click', async ()=>{
+  if(typeof Notification==='undefined'){ alert('このブラウザは通知に対応していません'); return; }
+  const r = await Notification.requestPermission();
+  state.settings.notificationEnabled = (r==='granted');
+  saveState();
+  renderSettings();
+});
+
+document.getElementById('testNotif').addEventListener('click', ()=>{
+  if(Notification.permission==='granted'){
+    new Notification('18:00の運動タイム', { body: '18:00〜18:30の枠です。最低10分でも「今日も勝ち」と記録！' });
+  }else{
+    alert('先に通知を有効にしてください。');
+  }
+});
+
+document.getElementById('exportBtn').addEventListener('click', ()=>{
+  const blob = new Blob([JSON.stringify(state,null,2)], { type:'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `nakamura-exercise-${todayStr()}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+document.getElementById('importInput').addEventListener('change', (e)=>{
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = (ev)=>{
+    try{
+      const data = JSON.parse(ev.target.result);
+      if(confirm('現在のデータを上書きします。よろしいですか？')){
+        state = data;
+        saveState();
+        location.reload();
+      }
+    }catch(err){ alert('JSONの読み込みに失敗しました'); }
+  };
+  r.readAsText(f);
+});
+
+document.getElementById('resetBtn').addEventListener('click', ()=>{
+  if(confirm('本当に全データを削除しますか？取り消せません。')){
+    localStorage.removeItem(STORAGE_KEY);
+    location.reload();
+  }
+});
+
+//==================== 通知ループ ====================
+let lastNotifiedDate = '';
+setInterval(()=>{
+  if(typeof Notification==='undefined' || Notification.permission!=='granted') return;
+  const t = state.settings.reminderTime; if(!t) return;
+  const now = new Date();
+  const hhmm = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+  const today = todayStr();
+  if(hhmm===t && lastNotifiedDate!==today){
+    lastNotifiedDate = today;
+    new Notification('18:00の運動タイム', { body: '18:00〜18:30の枠です。最低10分でも「今日も勝ち」と記録！' });
+  }
+}, 30000);
+
+//==================== 初期化 ====================
+renderGoal();
+</script>
+</body>
+</html>
